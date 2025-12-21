@@ -61,20 +61,38 @@ class CommandConfig(BaseConfig):
 
 
 @dataclass
+class HttpConfig(BaseConfig):
+    """
+    Configuration class for HTTP transport.
+
+    This class represents the configuration for an HTTP-based MCP server,
+    typically used for remote MCP gateways like ContextBridge.
+
+    Attributes:
+        url (str): The URL of the HTTP MCP server.
+        headers (Dict): Optional HTTP headers.
+    """
+    url: str = ""
+    headers: Dict = field(default_factory=dict)
+
+
+@dataclass
 class ServerConfig(BaseConfig):
     """
     Configuration class for an MCP server.
 
     This class represents the complete configuration for an MCP server,
-    including standard I/O, SSE, and environment configurations.
+    including standard I/O, SSE, HTTP, and environment configurations.
 
     Attributes:
         stdio (CommandConfig): Configuration for standard I/O command.
         sse (CommandConfig): Configuration for SSE command.
+        http (HttpConfig): Configuration for HTTP transport.
         env (Dict): Dictionary of environment variables.
     """
     stdio: CommandConfig = field(default_factory=CommandConfig)
     sse: CommandConfig = field(default_factory=CommandConfig)
+    http: HttpConfig = field(default_factory=HttpConfig)
     env: Dict = field(default_factory=dict)
 
     def render_template(self, params: Optional[Dict] = None):

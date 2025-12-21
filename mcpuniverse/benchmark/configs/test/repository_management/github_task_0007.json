@@ -4,7 +4,7 @@
     "use_specified_server": true,
     "mcp_servers": [
         {
-            "name": "github"
+            "name": "contextbridge"
         }
     ],
     "evaluators": [
@@ -32,7 +32,7 @@
     ],
     "cleanups": [
         {
-        "server": "github",
+        "server": "contextbridge",
         "tool": "create_repository",
         "cleanup_func": "delete_repository",
         "cleanup_args": {

@@ -1,0 +1,52 @@
+{
+  "_comment": "Example MCP server configurations. Copy entries to server_list.json and replace template variables.",
+  "_docs": {
+    "transport_types": {
+      "stdio": "Standard I/O transport - runs command locally",
+      "sse": "Server-Sent Events transport - runs as HTTP server on specified port",
+      "http": "HTTP transport - connects to remote MCP gateway"
+    },
+    "template_variables": "Use {{VARIABLE_NAME}} syntax. Values are loaded from environment or .env file."
+  },
+
+  "example_stdio_server": {
+    "stdio": {
+      "command": "python3",
+      "args": ["-m", "your_mcp_server"]
+    },
+    "env": {
+      "API_KEY": "{{YOUR_API_KEY}}"
+    }
+  },
+
+  "example_sse_server": {
+    "sse": {
+      "command": "python3",
+      "args": [
+        "-m", "your_mcp_server",
+        "--transport", "sse",
+        "--port", "{{PORT}}"
+      ]
+    }
+  },
+
+  "example_http_gateway": {
+    "_comment": "HTTP transport for remote MCP gateways like ContextBridge",
+    "http": {
+      "url": "https://your-gateway.example.com/mcp",
+      "headers": {
+        "Authorization": "Bearer {{YOUR_GATEWAY_API_KEY}}"
+      }
+    }
+  },
+
+  "contextbridge": {
+    "_comment": "ContextBridge MCP Gateway - set CONTEXTBRIDGE_API_KEY in your environment",
+    "http": {
+      "url": "https://gateway.contextbridge.ai/mcp",
+      "headers": {
+        "Authorization": "Bearer {{CONTEXTBRIDGE_API_KEY}}"
+      }
+    }
+  }
+}
