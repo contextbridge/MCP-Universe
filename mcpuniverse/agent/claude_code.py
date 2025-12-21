@@ -31,6 +31,7 @@ class ClaudeCodeConfig(BaseAgentConfig):
     Configuration class for claude-code agents.
     """
     max_iterations: int = 10
+    model: str = "claude-opus-4-5-20251101"
     disallowed_tools: list = field(default_factory=lambda: [
         "Bash", "Edit", "MultiEdit", "Write", "NotebookEdit", "TodoWrite", "KillBash"])
 
@@ -108,7 +109,8 @@ class ClaudeCodeAgent(BaseAgent):
                         permission_mode="bypassPermissions",
                         disallowed_tools=self._config.disallowed_tools,
                         system_prompt=prompt,
-                        max_turns=self._config.max_iterations
+                        max_turns=self._config.max_iterations,
+                        model=self._config.model
                     )
             ) as client:
                 await client.query(message)
