@@ -4,5 +4,6 @@ spec:
   type: claude-code
   config:
     instruction: You are an agent for weather forecast
+    model: claude-sonnet-4-5-20250929
     servers:
       - name: weather

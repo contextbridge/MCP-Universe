@@ -284,5 +284,14 @@
         "https://mcp.paypal.com/sse"
       ]
     }
+  },
+
+  "contextbridge": {
+    "http": {
+      "url": "https://gateway.contextbridge.ai/mcp",
+      "headers": {
+        "Authorization": "Bearer {{CONTEXTBRIDGE_API_KEY}}"
+      }
+    }
   }
 }

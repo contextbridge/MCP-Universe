@@ -1,3 +1,4 @@
+import os
 import unittest
 import pytest
 from mcpuniverse.tracer.collectors import FileCollector
@@ -6,11 +7,30 @@ from mcpuniverse.benchmark.report import BenchmarkReport
 from mcpuniverse.callbacks.handlers.vprint import get_vprint_callbacks
 
 
+# Set BENCHMARK_MODE=quick for fast validation (3 tasks, 5 iterations)
+# Set BENCHMARK_MODE=full for complete benchmark (10 tasks, 10 iterations)
+# Default: quick
+BENCHMARK_MODE = os.environ.get("BENCHMARK_MODE", "quick")
+
+CONFIG_FILES = {
+    "quick": "test/repository_management_claude_code_quick.yaml",
+    "full": "test/repository_management_claude_code.yaml",
+}
+
+
 class TestBenchmarkRunnerClaudeCode(unittest.IsolatedAsyncioTestCase):
 
     async def test(self):
-        trace_collector = FileCollector(log_file="log/repository_management_claude_code.log")
-        benchmark = BenchmarkRunner("test/repository_management_claude_code.yaml")
+        config_file = CONFIG_FILES.get(BENCHMARK_MODE, CONFIG_FILES["quick"])
+        log_suffix = f"_{BENCHMARK_MODE}" if BENCHMARK_MODE != "full" else ""
+
+        print(f"\n{'='*66}")
+        print(f"Running benchmark in {BENCHMARK_MODE.upper()} mode")
+        print(f"Config: {config_file}")
+        print(f"{'='*66}\n")
+
+        trace_collector = FileCollector(log_file=f"log/repository_management_claude_code{log_suffix}.log")
+        benchmark = BenchmarkRunner(config_file)
         results = await benchmark.run(
             trace_collector=trace_collector,
             callbacks=get_vprint_callbacks()

@@ -1,0 +1,28 @@
+kind: llm
+spec:
+  name: llm-1
+  type: claude
+  config:
+    model_name: claude-opus-4-5-20251101
+
+---
+kind: agent
+spec:
+  name: claude-code-agent
+  type: claude-code
+  config:
+    instruction: You are an agent for repository management.
+    model: claude-opus-4-5-20251101
+    max_iterations: 5
+    servers:
+      - name: contextbridge
+
+---
+kind: benchmark
+spec:
+  description: Quick validation run - 3 tasks, 5 iterations
+  agent: claude-code-agent
+  tasks:
+    - test/repository_management/github_task_0001.json
+    - test/repository_management/github_task_0007.json
+    - test/repository_management/github_task_0010.json

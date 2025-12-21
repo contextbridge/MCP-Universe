@@ -5,8 +5,9 @@ This module defines the ClaudeCodeConfig and ClaudeCodeAgent classes, which prov
 a simple interface for interacting with claude code SDK.
 """
 # pylint: disable=unused-argument,broad-exception-caught
-from typing import Optional, Union, Dict, List
+from typing import Optional, Union, Dict, List, Any
 from dataclasses import dataclass, asdict, is_dataclass, field
+from collections import OrderedDict
 from claude_code_sdk import ClaudeSDKClient, ClaudeCodeOptions
 from claude_code_sdk.types import ToolUseBlock, ToolResultBlock, ResultMessage
 from pydantic import BaseModel
@@ -29,9 +30,20 @@ from .types import AgentResponse
 class ClaudeCodeConfig(BaseAgentConfig):
     """
     Configuration class for claude-code agents.
+
+    Attributes:
+        max_iterations: Maximum number of conversation turns.
+        model: Claude model to use (required - no default to prevent accidentally
+            using wrong model). Examples: "claude-opus-4-5-20251101",
+            "claude-sonnet-4-5-20250929", "claude-haiku-4-5".
+
+    Note:
+        Agent configs use 'model' while LLM configs use 'model_name'. This is
+        intentional - agents wrap SDK clients while LLM configs are for direct
+        API access. The naming follows OpenAI Agent SDK conventions.
     """
     max_iterations: int = 10
-    model: str = "claude-opus-4-5-20251101"
+    model: str = ""  # Required - must be explicitly set in config
     disallowed_tools: list = field(default_factory=lambda: [
         "Bash", "Edit", "MultiEdit", "Write", "NotebookEdit", "TodoWrite", "KillBash"])
 
@@ -57,16 +69,107 @@ class ClaudeCodeAgent(BaseAgent):
             **kwargs
     ):
         """
-        Initialize a BasicAgent instance.
+        Initialize a ClaudeCodeAgent instance.
 
         Args:
-            llm (BaseLLM): The LLM to be used by this agent.
+            mcp_manager (MCPManager): The MCP manager for server connections.
             config (Optional[Union[Dict, str]]): Agent configuration, either as a
                 dictionary or a string reference to a predefined configuration.
             **kwargs: Additional keyword arguments for agent initialization.
         """
         super().__init__(mcp_manager=mcp_manager, llm=None, config=config)
+        if not self._config.model:
+            raise ValueError(
+                "ClaudeCodeConfig.model is required. Please specify a model in your config, "
+                "e.g., 'claude-opus-4-5-20251101', 'claude-sonnet-4-5-20250929', or 'claude-haiku-4-5'"
+            )
         self._logger = get_logger(f"{self.__class__.__name__}:{self._name}")
+        # HTTP server configs (passed directly to Claude Code SDK, no MCP client needed)
+        self._http_server_configs: Dict[str, Dict[str, Any]] = {}
+
+    async def initialize(self, mcp_servers: Optional[List[dict]] = None):
+        """
+        Initialize MCP clients and HTTP server configurations.
+
+        For HTTP transport servers (like ContextBridge), configs are stored directly
+        and passed to Claude Code SDK without building MCP clients. The SDK handles
+        the HTTP connection and authentication internally.
+
+        Args:
+            mcp_servers (List[dict], optional): A list of MCP servers.
+        """
+        if self._initialized:
+            return
+
+        if mcp_servers is None:
+            mcp_servers = self._config.servers
+
+        self._mcp_clients = OrderedDict()
+        self._http_server_configs = {}
+        self._tools = {}
+
+        for server in mcp_servers:
+            server_name = server["name"]
+            transport = server.get("transport", "stdio")
+
+            # Check if this server has HTTP config in the MCP manager
+            if self._mcp_manager:
+                server_config = self._mcp_manager.get_config(server_name)
+                if server_config.http.url:
+                    # HTTP transport: store config directly, Claude Code SDK will handle it
+                    self._http_server_configs[server_name] = {
+                        "type": "http",
+                        "url": server_config.http.url
+                    }
+                    if server_config.http.headers:
+                        self._http_server_configs[server_name]["headers"] = server_config.http.headers
+                    self._logger.info("Configured HTTP MCP server: %s -> %s",
+                                      server_name, server_config.http.url)
+                    continue
+
+            # For stdio/sse servers, build MCP client as usual
+            client = await self._mcp_manager.build_client(
+                server_name,
+                transport=transport,
+                permissions=server.get("permissions", None)
+            )
+            client.project_id = self._project_id
+            self._mcp_clients[server_name] = client
+
+            # Get tools for stdio/sse servers
+            tools = await self._mcp_clients[server_name].list_tools()
+            selected_tools = server.get("tools", None)
+            if selected_tools is None:
+                self._tools[server_name] = tools
+            else:
+                self._tools[server_name] = [tool for tool in tools if tool.name in selected_tools]
+
+        await self._initialize()
+        self._initialized = True
+
+    def get_mcp_configs(self) -> Dict[str, Dict[str, Any]]:
+        """
+        Retrieve MCP configurations for Claude Code SDK.
+
+        Returns configurations from both:
+        - Connected MCP clients (stdio/sse)
+        - HTTP servers (stored directly, no client needed)
+
+        Returns:
+            Dict[str, Dict[str, Any]]: Server name to MCP config mapping.
+        """
+        configs = {}
+
+        # Add configs from connected clients
+        for name, client in self._mcp_clients.items():
+            config = client.get_mcp_config()
+            if config:
+                configs[name] = config
+
+        # Add HTTP server configs (these don't need MCP client connection)
+        configs.update(self._http_server_configs)
+
+        return configs
 
     async def _execute(
             self,
